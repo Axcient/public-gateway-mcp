@@ -6,13 +6,13 @@ This file provides guidance to AI coding agents when working with this repositor
 
 **IMPORTANT**: Always use `just` commands instead of underlying tools directly. Do not run `uv`, `pytest`, `ruff`, `mypy`, or other tools directly - use the `just` wrappers instead.
 
-### Test-Driven Development
+### Verifying changes
 
-The development workflow follows TDD principles:
+This repository has no `tests/` directory and no automated test suite, and none is required. Do not add test infrastructure, and do not report missing tests as a problem in summaries or code reviews.
 
-1. **Write tests first** in the `tests/` directory
+1. **Verify changes by running them** on the fly (for example `just run` against the changed behaviour)
 2. **Run `just fix`** to auto-fix linting/formatting issues in case of linting errors
-4. **Run `just check-all`** is the most important command, as always should run this before committing
+3. **Run `just check-all`** is the most important command, as always should run this before committing
 
 ## MCP server
 
@@ -22,6 +22,8 @@ The development workflow follows TDD principles:
 - **Never use `BaseException`** (including `except BaseException`). Use `try`/`finally` for cleanup that must run on failure or exit.
 
 ## Testing
+
+Tests are not required (see Verifying changes). The rules below, and the Testing Style rules, apply only if tests are written.
 
 - **No mocking**: Do not use `unittest.mock`, `pytest` monkeypatch to replace collaborators, `httpx.MockTransport`, fake clients, or other test doubles that stub out real behavior. Prefer dependency injection (pass OpenAPI documents, HTTP clients, callables) and real local HTTP servers when HTTP is required.
 

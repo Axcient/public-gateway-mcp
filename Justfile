@@ -58,7 +58,7 @@ fresh: clean install
 [group('lifecycle')]
 release bump:
     uv version --bump {{bump}}
-    git add pyproject.toml uv.lock
+    git add pyproject.toml
     git commit -m "🔖 $(uv version --short)"
     git tag -a "v$(uv version --short)" -m "v$(uv version --short)"
     git push --follow-tags

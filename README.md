@@ -44,6 +44,14 @@ Add your Axcient API key to the `.env` file:
 API_KEY="your-api-key-here"
 ```
 
+By default the OpenAPI specs are downloaded from `developer.axcient.com` at startup. To read them from disk instead, set `OPENAPI_SPEC_DIR` to a directory containing `x360Recover.yaml`, `x360Cloud.yaml`, `x360Sync.yaml`, and `Billing.yaml`:
+
+```bash
+OPENAPI_SPEC_DIR="/path/to/specs"
+```
+
+All four files must be present. Your API key is sent to the `servers` URL declared in each file, so only use spec files you trust.
+
 ### Run
 
 ```bash

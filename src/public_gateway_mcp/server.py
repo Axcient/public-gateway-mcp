@@ -1,5 +1,6 @@
 import importlib.metadata
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlparse
 
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
 
 class Settings(pydantic_settings.BaseSettings):
     api_key: str
+    openapi_spec_dir: Path | None = None
     openapi_timeout_seconds: float = 3.0
     http_timeout_seconds: float = 45.0
 
@@ -23,7 +25,7 @@ def server_namespace_from_spec(spec: dict[str, Any]) -> str:
     return urlparse(url).path.strip("/")
 
 
-def _load_openapi_spec(
+def _load_openapi_spec_from_url(
     url: str,
     client: httpx2.Client,
 ) -> dict[str, Any]:
@@ -32,12 +34,33 @@ def _load_openapi_spec(
     return cast("dict[str, Any]", yaml.safe_load(response.text))
 
 
-def load_openapi_specs(
-    urls: "Sequence[str]",
+def load_openapi_specs_from_urls(
+    base_url: str,
+    filenames: "Sequence[str]",
     timeout: float,
 ) -> list[dict[str, Any]]:
     with httpx2.Client(timeout=timeout) as client:
-        return [_load_openapi_spec(url, client) for url in urls]
+        return [
+            _load_openapi_spec_from_url(f"{base_url}/{filename}", client)
+            for filename in filenames
+        ]
+
+
+def _load_openapi_spec_from_file(path: Path) -> dict[str, Any]:
+    with path.open("rb") as stream:
+        spec = yaml.safe_load(stream)
+    if not isinstance(spec, dict):
+        raise ValueError(f"{path} does not contain an OpenAPI mapping")
+    return spec
+
+
+def load_openapi_specs_from_dir(
+    directory: Path,
+    filenames: "Sequence[str]",
+) -> list[dict[str, Any]]:
+    return [
+        _load_openapi_spec_from_file(directory / filename) for filename in filenames
+    ]
 
 
 @asynccontextmanager
@@ -49,20 +72,27 @@ async def lifespan(_app: FastMCP[Any]) -> "AsyncGenerator[None]":
 
 
 __version__ = importlib.metadata.version(__package__)
-OPENAPI_SPEC_URLS = (
-    "https://developer.axcient.com/specs/x360Recover.yaml",
-    "https://developer.axcient.com/specs/x360Cloud.yaml",
-    "https://developer.axcient.com/specs/x360Sync.yaml",
-    "https://developer.axcient.com/specs/Billing.yaml",
+OPENAPI_SPEC_BASE_URL = "https://developer.axcient.com/specs"
+OPENAPI_SPEC_FILENAMES = (
+    "x360Recover.yaml",
+    "x360Cloud.yaml",
+    "x360Sync.yaml",
+    "Billing.yaml",
 )
 settings = Settings()
-spec_dict = {
-    server_namespace_from_spec(spec): spec
-    for spec in load_openapi_specs(
-        OPENAPI_SPEC_URLS,
+specs = (
+    load_openapi_specs_from_urls(
+        OPENAPI_SPEC_BASE_URL,
+        OPENAPI_SPEC_FILENAMES,
         settings.openapi_timeout_seconds,
     )
-}
+    if settings.openapi_spec_dir is None
+    else load_openapi_specs_from_dir(
+        settings.openapi_spec_dir,
+        OPENAPI_SPEC_FILENAMES,
+    )
+)
+spec_dict = {server_namespace_from_spec(spec): spec for spec in specs}
 transport = httpx2.AsyncHTTPTransport(
     verify=True,
     trust_env=True,
